@@ -496,6 +496,19 @@ function migrate(s){
   if(!Array.isArray(s.settings.excluded))s.settings.excluded=[];
   for(const k of ['home','bought'])if(!s[k]||typeof s[k]!=='object')s[k]={};
   for(const k of ['custom','supps','suppHistory','shopExtra'])if(!Array.isArray(s[k]))s[k]=[];
+  // Восстановление кодов запасов, ошибочно изменённых редактором в Настройках.
+  const productIds=new Set(BASE_PRODUCTS.concat(s.custom).map(p=>p.id));
+  for(const pid of Object.keys(s.home)){
+    if(productIds.has(pid)||!pid.startsWith('settings_'))continue;
+    let real=pid;while(real.startsWith('settings_')&&!productIds.has(real))real=real.slice(9);
+    if(!productIds.has(real))continue;
+    const misplaced=s.home[pid];if(!misplaced||typeof misplaced!=='object')continue;
+    const current=s.home[real]&&typeof s.home[real]==='object'?s.home[real]:{};
+    const restored=Object.assign({},misplaced,current);
+    restored.has=!!(current.has||misplaced.has);
+    if(!(Number(current.q)>0)&&Number(misplaced.q)>0)restored.q=misplaced.q;
+    s.home[real]=restored;delete s.home[pid];
+  }
   if(!s.suppWeek||!s.suppWeek.start)s.suppWeek=d.suppWeek;
   if(!s.suppWeek.checks)s.suppWeek.checks={};
   s.v=1;return s;
@@ -819,7 +832,7 @@ function renderHome(target,prefix=''){
    <label class="field" style="margin-bottom:12px"><span>Отдел</span><select id="cp_dept">${DEPTS.map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></label>
    <div class="grid2">${[['kcal','Ккал'],['p','Белки, г'],['f','Жиры, г'],['c','Углеводы, г'],['sat','Насыщ. жиры, г'],['fib','Клетчатка, г']].map(([k,l])=>`<label class="field"><span>${l}</span><input type="number" step="0.1" min="0" id="cp_${k}" style="width:100%"></label>`).join('')}</div>
    <button class="btn primary block" data-act="addcustom" style="margin-top:16px">Добавить продукт</button></div></div>`;
-  el.innerHTML=prefix?h.replace(/(id|for)="([^"]+)"/g,(_,attr,id)=>`${attr}="${prefix}${id}"`):h;
+  el.innerHTML=prefix?h.replace(/\s(id|for)="([^"]+)"/g,(_,attr,id)=>` ${attr}="${prefix}${id}"`):h;
 }
 
 /* ================== ДОБАВКИ ================== */
